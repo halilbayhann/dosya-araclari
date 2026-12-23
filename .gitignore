@@ -1,0 +1,7 @@
+# sanal ortam, derleme çıktıları, yedekler
+.venv/
+build/
+dist/
+yedek/
+__pycache__/
+*.pyc
