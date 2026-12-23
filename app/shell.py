@@ -15,6 +15,8 @@ from PIL import Image, ImageDraw
 from .paths import app_dir, data_dir
 
 KEY_NAME = "DosyaAraclari"
+# Paketlenmiş (exe) Dosya Araçları tek dosyadır: PDF Sayfa Düzenleyici aynı exe'nin bu kipiyle açılır.
+STUDIO_FLAG = "--studio"
 BASE = r"Software\Classes\SystemFileAssociations"
 
 PDF_MENU = [("merge", "PDF'leri birleştir"), ("compress_pdf", "PDF'i sıkıştır"), ("split", "PDF'i böl"),
@@ -86,9 +88,13 @@ def make_studio_icon(dst: Path):
     img.save(dst, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
 
+def _frozen() -> bool:
+    return bool(getattr(sys, "frozen", False))
+
+
 def _python_base(script: str) -> str:
-    if getattr(sys, "frozen", False):
-        return f'"{sys.executable}"'
+    if _frozen():
+        return f'"{sys.executable}"' + (f" {STUDIO_FLAG}" if script == "sayfa_duzenleyici.py" else "")
     exe = Path(sys.executable)
     pyw = exe.with_name("pythonw.exe")
     return f'"{pyw if pyw.exists() else exe}" "{app_dir() / script}"'
@@ -104,6 +110,9 @@ def launch_studio(files: list[str] | None = None):
     """PDF Sayfa Düzenleyici'yi ayrı bir program olarak başlatır (açıksa dosyalar ona eklenir)."""
     import subprocess
     exe = Path(sys.executable)
+    if _frozen():
+        subprocess.Popen([str(exe), STUDIO_FLAG, *[str(f) for f in (files or [])]], cwd=str(exe.parent))
+        return
     pyw = exe.with_name("pythonw.exe")
     subprocess.Popen([str(pyw if pyw.exists() else exe), str(app_dir() / "sayfa_duzenleyici.py"),
                       *[str(f) for f in (files or [])]], cwd=str(app_dir()))
@@ -171,14 +180,17 @@ def create_desktop_shortcut(studio: bool = False) -> Path:
     desktop = Path(shell.SpecialFolders("Desktop"))
     lnk = desktop / ("PDF Sayfa Düzenleyici.lnk" if studio else "Dosya Araçları.lnk")
     sh = shell.CreateShortCut(str(lnk))
-    if getattr(sys, "frozen", False):
+    if _frozen():
         sh.TargetPath = sys.executable
+        if studio:
+            sh.Arguments = STUDIO_FLAG
+        sh.WorkingDirectory = str(Path(sys.executable).parent)
     else:
         exe = Path(sys.executable)
         pyw = exe.with_name("pythonw.exe")
         sh.TargetPath = str(pyw if pyw.exists() else exe)
         sh.Arguments = f'"{app_dir() / ("sayfa_duzenleyici.py" if studio else "main.py")}"'
-    sh.WorkingDirectory = str(app_dir())
+        sh.WorkingDirectory = str(app_dir())
     sh.IconLocation = str(studio_icon_path() if studio else icon_path())
     sh.Description = "PDF birleştir, böl, sayfaları düzenle" if studio else "PDF, Office ve fotoğraf araçları"
     sh.Save()

@@ -8,6 +8,12 @@ from .single import forward_if_running, instance_name, listen, make_app
 
 
 def run(argv: list[str]) -> int:
+    if argv[:1] == ["--studio"]:  # paketlenmiş exe'de PDF Sayfa Düzenleyici aynı exe'nin bu kipidir
+        from .studio.main import run as studio_run
+        return studio_run(argv[1:])
+    if argv[:1] == ["--selftest"] and len(argv) >= 2:  # gizli doğrulama komutu (paketlenmiş exe'yi sınamak için)
+        from .selftest import run_selftest
+        return run_selftest(argv[1])
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("--tool")
     ap.add_argument("files", nargs="*")

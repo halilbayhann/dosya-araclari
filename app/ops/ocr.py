@@ -1,6 +1,9 @@
 """Tesseract tabanlı yazı tanıma (PyMuPDF içindeki motor + tessdata dil dosyaları)."""
 from __future__ import annotations
 
+import os
+import threading
+
 import pymupdf as fitz
 
 from ..core import ToolError
@@ -25,9 +28,55 @@ def _lang(lang: str) -> tuple[str, str]:
     return "+".join(parts), str(td)
 
 
+_cwd_lock = threading.Lock()
+
+
+def _short_path(path: str) -> str | None:
+    """Klasörün Windows kısa (8.3) yolu; yalnızca harfleri ASCII ise döner (her diskte üretilmez)."""
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(2048)
+        n = ctypes.windll.kernel32.GetShortPathNameW(path, buf, len(buf))
+    except Exception:
+        return None
+    short = buf.value if 0 < n < len(buf) else ""
+    return short if short and short.isascii() and os.path.isdir(short) else None
+
+
+def tess_dir(td: str) -> tuple[str, str | None]:
+    """Tesseract'a verilecek dil klasörü → (klasör, önce içine geçilecek klasör ya da None).
+
+    Tesseract dil dosyasını Windows'un eski (ANSI) dosya işleviyle açar; PyMuPDF ise yolu UTF-8 gönderir.
+    Bu yüzden yolunda Türkçe harf (ç, ı, ş…) olan klasördeki dil dosyaları bulunamaz ("language initialisation
+    failed"). Çözüm: önce kısa yol; kısa ad üretmeyen disklerde (ör. D:, exFAT, ağ) klasöre geçip "." vermek.
+    """
+    if td.isascii():
+        return td, None
+    short = _short_path(td)
+    if short:
+        return short, None
+    return ".", td
+
+
 def textpage(page: fitz.Page, lang: str = "tur+eng", dpi: int = 300):
     language, td = _lang(lang)
-    return page.get_textpage_ocr(language=language, dpi=dpi, full=True, tessdata=td)
+    arg, cd = tess_dir(td)
+    if cd is None:
+        return page.get_textpage_ocr(language=language, dpi=dpi, full=True, tessdata=arg)
+    with _cwd_lock:  # çalışma klasörü süreç genelidir: aynı anda tek OCR çağrısı değiştirir, sonra geri alır
+        try:
+            old = os.getcwd()
+        except OSError:
+            old = None
+        os.chdir(cd)
+        try:
+            return page.get_textpage_ocr(language=language, dpi=dpi, full=True, tessdata=arg)
+        finally:
+            if old:
+                try:
+                    os.chdir(old)
+                except OSError:
+                    pass
 
 
 def page_text(page: fitz.Page, lang: str = "tur+eng", dpi: int = 300) -> str:

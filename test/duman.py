@@ -245,5 +245,50 @@ for p in w.custom_pages.values():
     p.dirty = False
 w.close()
 
+# ---------------------------------------------------------------- 3) Türkçe harfli klasörde OCR
+# Paketlenmiş program "Dosya Araçları" adlı klasörde durur; OCR motoru Türkçe harfli yolu kendi başına açamaz.
+print("3) Dil dosyaları Türkçe harfli klasördeyken OCR")
+import _winapi  # noqa: E402
+import os  # noqa: E402
+
+from app.ops import ocr  # noqa: E402
+from app.paths import tessdata_dir  # noqa: E402
+
+asil = tessdata_dir()
+turkce = klasor / "Dosya Araçları ığüşöç" / "tessdata"
+turkce.parent.mkdir()
+_winapi.CreateJunction(str(asil), str(turkce))  # 50 MB'ı kopyalamadan aynı dosyalara Türkçe harfli yol
+eski_td, eski_kisa = ocr.tessdata_dir, ocr._short_path
+
+
+def ocr_dene() -> str:
+    dd = fitz.open(str(tarama))
+    try:
+        return ocr.page_text(dd[0], "tur+eng", 150)
+    except Exception as e:
+        return f"HATA: {e}"
+    finally:
+        dd.close()
+
+
+try:
+    ocr.tessdata_dir = lambda: turkce
+    arg, gec = ocr.tess_dir(str(turkce))
+    kontrol(arg.isascii(), "Tesseract'a verilen yol yalnızca ASCII", arg[-50:])
+    yazi = ocr_dene()
+    kontrol("Belge" in yazi and "Sayfa" in yazi, f"yazı okundu ({'kısa yol' if gec is None else 'klasöre geçerek'})",
+            yazi[:60])
+    ocr._short_path = lambda path: None  # kısa ad üretmeyen disk (ör. D:, exFAT) taklidi
+    onceki = os.getcwd()
+    arg, gec = ocr.tess_dir(str(turkce))
+    kontrol(arg == "." and gec == str(turkce), "kısa yol yoksa klasöre geçme yolu seçiliyor", f"{arg} {gec}")
+    yazi = ocr_dene()
+    kontrol("Belge" in yazi and "Sayfa" in yazi, "yazı okundu (klasöre geçerek)", yazi[:60])
+    kontrol(os.getcwd() == onceki, "çalışma klasörü eski yerine döndü", os.getcwd())
+finally:
+    ocr.tessdata_dir, ocr._short_path = eski_td, eski_kisa
+    os.rmdir(turkce)  # yalnız bağlantıyı kaldırır; asıl dil dosyalarına dokunmaz
+kontrol(any(asil.glob("*.traineddata")), "asıl dil dosyaları yerinde")
+
 print(f"\nÇıktılar: {klasor}")
 sys.exit(bitir("Duman testi"))

@@ -5,13 +5,20 @@ internete gönderilmez (yalnızca "Web Sayfası → PDF" aracı, verilen adresi 
 
 ## İndirme
 
-**PDF Sayfa Düzenleyici**'nin kurulumsuz hâli deponun **Releases** bölümündedir: `PDF_Sayfa_Duzenleyici_v<sürüm>.zip`
-dosyasını indirip bir klasöre açın ve `PDF Sayfa Düzenleyici.exe`'ye çift tıklayın (Python gerekmez).
-**Dosya Araçları**'nın kendisi (60 araç) şimdilik kaynaktan çalışır; kurulumu aşağıdadır.
+Kurulumsuz, Python gerektirmeyen hâli deponun **Releases** bölümündedir. İki ayrı indirme vardır:
+
+| Dosya | İçinde ne var |
+|---|---|
+| `Dosya_Araclari_v<sürüm>.zip` | Programın tamamı: 60 araç **ve** PDF Sayfa Düzenleyici |
+| `PDF_Sayfa_Duzenleyici_v<sürüm>.zip` | Yalnızca PDF Sayfa Düzenleyici (küçük indirme) |
+
+Zip'i indirip bir klasöre açın ve içindeki exe'ye çift tıklayın. Masaüstü kısayolu ve sağ tık menüsü programın
+**Ayarlar** ekranından eklenir. Word/Excel/PowerPoint dönüştürmeleri için Microsoft Office, web sayfası → PDF için
+Edge ya da Chrome o bilgisayarda kurulu olmalıdır; diğer araçlar ek program istemez.
 
 ## Kaynaktan kurulum
 
-Proje klasöründe bir kez:
+Exe yerine kaynak koddan çalıştırmak için (Python 3.15 gerekir) proje klasöründe bir kez:
 
 ```
 py -3.15 -m venv .venv
@@ -49,17 +56,30 @@ Komut satırından: `.venv\Scripts\pythonw.exe main.py [--tool ARAÇ_ID] [dosyal
 - Ctrl+Z / Ctrl+Y geri al/yinele, çift tık büyük önizleme, son çalışma ve pencere konumu hatırlanır.
 - Kaynak dosyalar hiç değiştirilmez.
 
-### Exe olarak paketleme
+## Exe olarak paketleme
 
 ```
 .venv\Scripts\python.exe -m pip install pyinstaller      (yalnızca ilk kez)
-.venv\Scripts\python.exe paketle\sayfa_duzenleyici_exe.py
+.venv\Scripts\python.exe paketle\dosya_araclari_exe.py       (programın tamamı)
+.venv\Scripts\python.exe paketle\sayfa_duzenleyici_exe.py    (yalnızca PDF Sayfa Düzenleyici)
 ```
 
-Çıktı: `dist\PDF Sayfa Düzenleyici\` (exe + `_internal`) ve aynı klasörün zip'i. Python gerektirmez; başka
-bilgisayara zip'i kopyalayıp açmak yeterlidir. Doğrulama için gizli komut:
-`"PDF Sayfa Düzenleyici.exe" --selftest <çıktı_klasörü> <dosyalar…>` → `selftest.json`
-(dosyaları yükleyip kaydeder, pencereyi göstermeden kurar ve ikonların çizildiğini denetler; `"ok": true` olmalı).
+Çıktı: `dist\Dosya Araçları\` ve `dist\PDF Sayfa Düzenleyici\` (exe + `_internal`) ile aynı klasörlerin zip'leri.
+Python gerektirmez; başka bilgisayara zip'i kopyalayıp açmak yeterlidir. OCR dil dosyaları (`tessdata`) pakete
+dahildir. Tam pakette PDF Sayfa Düzenleyici ayrı bir exe değil, aynı exe'nin `--studio` kipidir.
+
+Not: OCR motoru (Tesseract) dil dosyalarını Türkçe harfli bir klasör yolundan (ör. `Dosya Araçları\_internal\tessdata`)
+kendi başına açamaz. `app/ops/ocr.py` içindeki `tess_dir` bunu çözer: önce Windows'un kısa (8.3) yolunu, o yoksa
+klasörün içine geçip göreli yolu kullanır. Kendini sınama komutu iki yolu da dener.
+
+Derlenen exe pencere göstermeden kendini sınayabilir (`selftest.json` içinde `"ok": true` olmalı):
+
+- `"Dosya Araçları.exe" --selftest <boş klasör>` — örnek dosyalar üretir, 30'dan fazla aracı birer kez çalıştırır
+  (PDF → Word/Excel/PowerPoint, OCR, şifreleme, PDF/A, QR, UDF; Office ve Edge varsa onlar da), bütün araç
+  ekranlarını kurar. Gerçek ayarlara dokunmaz; ayar klasörü verilen klasörün içine yönlendirilir.
+- `"Dosya Araçları.exe" --studio --selftest <klasör> <dosyalar…>` ya da
+  `"PDF Sayfa Düzenleyici.exe" --selftest <klasör> <dosyalar…>` — dosyaları yükleyip kaydeder, pencereyi kurar
+  ve ikonların çizildiğini denetler.
 
 ## Araçlar (60)
 
@@ -106,7 +126,8 @@ Ana ekranda sık kullandığınız araçları yıldızla **sabitleyebilirsiniz**
 
 ## Gereksinimler
 
-- Windows 10/11, Python 3.15 (paketler `.venv` içinde, liste: `requirements.txt`)
+- Windows 10/11 (64 bit). Exe sürümü Python istemez; kaynaktan çalıştırmak için Python 3.15
+  (paketler `.venv` içinde, liste: `requirements.txt`)
 - Word/Excel/PowerPoint → PDF ve Office biçimi dönüştürme için Microsoft Office
 - Web sayfası → PDF için Microsoft Edge (Windows'ta hazır gelir)
 - OCR dil dosyaları `tessdata` klasöründe (Türkçe, İngilizce; Tesseract projesinin Apache-2.0 lisanslı dosyaları)
